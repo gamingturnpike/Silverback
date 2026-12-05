@@ -1,7 +1,9 @@
 package com.echoes.silverback;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.RectF;
 import android.graphics.Paint;
 import android.os.SystemClock;
 import android.util.AttributeSet;
@@ -23,6 +25,11 @@ public class BananaRainView extends View {
             sway = new float[COUNT], phase = new float[COUNT];
     private final long[] startAt = new long[COUNT];
     private boolean active;
+    private Bitmap sprite;          // when set (Stage 2), falls instead of 🍌
+    private final RectF dst = new RectF();
+
+    /** Stage 2 drops gorilla drinking horns instead of bananas; null = bananas. */
+    public void setSprite(Bitmap b) { sprite = b; }
     private long last;
 
     private final Runnable tick = new Runnable() {
@@ -39,6 +46,7 @@ public class BananaRainView extends View {
 
     private void init() {
         paint.setTextAlign(Paint.Align.CENTER);
+        paint.setFilterBitmap(true);
         setClickable(false);
         setFocusable(false);
     }
@@ -49,7 +57,7 @@ public class BananaRainView extends View {
         long now = SystemClock.uptimeMillis();
         float h = getHeight();
         for (int i = 0; i < COUNT; i++) {
-            size[i] = h * (0.06f + rnd.nextFloat() * 0.05f);
+            size[i] = h * (sprite != null ? 0.09f + rnd.nextFloat() * 0.07f : 0.06f + rnd.nextFloat() * 0.05f);
             x[i] = rnd.nextFloat() * getWidth();
             y[i] = -size[i] * (1 + rnd.nextFloat());
             vy[i] = h * (0.35f + rnd.nextFloat() * 0.35f); // px per second
@@ -93,7 +101,13 @@ public class BananaRainView extends View {
             paint.setTextSize(size[i]);
             c.save();
             c.rotate(rot[i], sx, y[i]);
-            c.drawText("🍌", sx, y[i] + size[i] * 0.35f, paint);
+            if (sprite != null) {
+                float w = size[i], hh = w * sprite.getHeight() / sprite.getWidth();
+                dst.set(sx - w / 2f, y[i] - hh / 2f, sx + w / 2f, y[i] + hh / 2f);
+                c.drawBitmap(sprite, null, dst, paint);
+            } else {
+                c.drawText("🍌", sx, y[i] + size[i] * 0.35f, paint);
+            }
             c.restore();
         }
         if (!any) active = false;

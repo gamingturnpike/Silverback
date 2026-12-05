@@ -109,6 +109,7 @@ public class MainActivity extends Activity implements Player.Listener {
 
         attachEngine();
         setupStageVideo();
+        applyStage();
         hideSystemBars();
         setPictureInPictureParams(pipParams());
         if (Build.VERSION.SDK_INT >= 33
@@ -274,32 +275,79 @@ public class MainActivity extends Activity implements Player.Listener {
         }
     }
 
+    // ---- Stage 1 / Stage 2 + snow (switches live in the DISCORD box) ----
+    private android.content.SharedPreferences stagePrefs() {
+        return getSharedPreferences("silverback", MODE_PRIVATE);
+    }
+
+    private int stageNumber() { return stagePrefs().getInt("stage", 1) == 2 ? 2 : 1; }
+
+    private boolean snowOn() { return stagePrefs().getBoolean("snow", true); }
+
+    private android.graphics.Bitmap hornSprite;
+
+    private void applyStage() {
+        int st = stageNumber();
+        ((android.widget.ImageView) findViewById(R.id.overlay)).setImageResource(
+                st == 2 ? R.drawable.stage2_overlay : R.drawable.silverback_overlay);
+        ((StageLayout) findViewById(R.id.stage)).setStage(st);
+        ((EffectsView) findViewById(R.id.effects)).setStage(st);
+        if (st == 2 && hornSprite == null) {
+            hornSprite = android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.gorilla_horn);
+        }
+        ((BananaRainView) findViewById(R.id.banana_rain)).setSprite(st == 2 ? hornSprite : null);
+        ((SnowView) findViewById(R.id.snow)).setSnowing(snowOn());
+    }
+
+    private void setStage(int st) {
+        if (st == stageNumber()) return;
+        stagePrefs().edit().putInt("stage", st).apply();
+        applyStage();
+        if (stageSurface != null) startStageVideo(stageSurface);
+    }
+
+    private SurfaceTexture stageSurface;
+
+    private void startStageVideo(SurfaceTexture st) {
+        if (stageVideo != null) {
+            stageVideo.release();
+            stageVideo = null;
+        }
+        stageVideoReady = false;
+        try {
+            MediaPlayer mp = new MediaPlayer();
+            mp.setDataSource(MainActivity.this, Uri.parse("android.resource://" + getPackageName() + "/"
+                    + (stageNumber() == 2 ? R.raw.stage2_loop : R.raw.stage_loop)));
+            if (stageVideoSurface != null) stageVideoSurface.release();
+            stageVideoSurface = new Surface(st);
+            mp.setSurface(stageVideoSurface);
+            mp.setLooping(true);
+            mp.setVolume(0f, 0f);
+            mp.setOnPreparedListener(m -> {
+                stageVideoReady = true;
+                m.start();
+            });
+            mp.setOnErrorListener((m, what, extra) -> {
+                player.log("Stage video error " + what + "/" + extra);
+                return true;
+            });
+            mp.prepareAsync();
+            stageVideo = mp;
+        } catch (Exception e) {
+            player.log("Stage video failed: " + e.getMessage());
+        }
+    }
+
+    private Surface stageVideoSurface;
+
     private void setupStageVideo() {
         TextureView tv = findViewById(R.id.stage_video);
         tv.setOpaque(false);
         tv.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
             @Override
             public void onSurfaceTextureAvailable(SurfaceTexture st, int w, int h) {
-                try {
-                    MediaPlayer mp = new MediaPlayer();
-                    mp.setDataSource(MainActivity.this,
-                            Uri.parse("android.resource://" + getPackageName() + "/" + R.raw.stage_loop));
-                    mp.setSurface(new Surface(st));
-                    mp.setLooping(true);
-                    mp.setVolume(0f, 0f);
-                    mp.setOnPreparedListener(m -> {
-                        stageVideoReady = true;
-                        m.start();
-                    });
-                    mp.setOnErrorListener((m, what, extra) -> {
-                        player.log("Stage video error " + what + "/" + extra);
-                        return true;
-                    });
-                    mp.prepareAsync();
-                    stageVideo = mp;
-                } catch (Exception e) {
-                    player.log("Stage video failed: " + e.getMessage());
-                }
+                stageSurface = st;
+                startStageVideo(st);
             }
 
             @Override
@@ -308,6 +356,7 @@ public class MainActivity extends Activity implements Player.Listener {
 
             @Override
             public boolean onSurfaceTextureDestroyed(SurfaceTexture st) {
+                stageSurface = null;
                 if (stageVideo != null) {
                     stageVideo.release();
                     stageVideo = null;
@@ -405,6 +454,35 @@ public class MainActivity extends Activity implements Player.Listener {
         req.setPadding(0, pad / 2, 0, 0);
         req.setOnCheckedChangeListener((b, on) -> player.setRequestsOpen(on));
         box.addView(req);
+
+        // Stage + snow (kept here so they stay off the main bar)
+        android.widget.Switch stage2 = new android.widget.Switch(this);
+        stage2.setText("Stage 2 — Silverback Uncaged");
+        stage2.setTextSize(15);
+        stage2.setChecked(stageNumber() == 2);
+        stage2.setPadding(0, pad / 2, 0, 0);
+        stage2.setOnCheckedChangeListener((b, on) -> setStage(on ? 2 : 1));
+        box.addView(stage2);
+
+        android.widget.Switch snow = new android.widget.Switch(this);
+        snow.setText("Snow");
+        snow.setTextSize(15);
+        snow.setChecked(snowOn());
+        snow.setPadding(0, pad / 2, 0, 0);
+        snow.setOnCheckedChangeListener((b, on) -> {
+            stagePrefs().edit().putBoolean("snow", on).apply();
+            ((SnowView) findViewById(R.id.snow)).setSnowing(on);
+        });
+        box.addView(snow);
+
+        // Outro moved off the main bar
+        android.widget.Button outro = new android.widget.Button(this);
+        outro.setText("Play Outro");
+        outro.setOnClickListener(v -> player.playOutro());
+        LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(-2, -2);
+        olp.topMargin = pad / 2;
+        olp.bottomMargin = pad / 2;
+        box.addView(outro, olp);
         String status = !dw.isRunning() ? "Off" : dw.isConnected() ? "On — connected" : "On — connecting";
         new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
                 .setTitle("Discord link watcher  (v" + BuildConfig.VERSION_NAME + ")")

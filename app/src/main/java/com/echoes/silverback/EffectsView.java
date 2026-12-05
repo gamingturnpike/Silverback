@@ -69,6 +69,31 @@ public class EffectsView extends View {
     public void setVideoMode(boolean on) {
         videoMode = on;
     }
+
+    // ---- Stage 2 (Silverback Uncaged): fire spots x, y, radius in art space ----
+    private static final float[][] FIRES2 = {
+            {174, 305, 78},    // left pillar torch
+            {1284, 309, 78},   // right pillar torch
+            {1468, 715, 160},  // fire pit
+            {1620, 528, 62},   // longhouse glow
+            {1539, 525, 48},
+            {1479, 520, 42},
+            {1449, 601, 34},   // dock torches
+            {1599, 596, 34},
+            {1582, 650, 30},
+            {1591, 405, 24},   // longhouse lanterns
+            {1556, 410, 22},
+    };
+    // ember sources for Stage 2: the two pillar torches and the fire pit
+    private static final int[] EMBER_SRC2 = {0, 1, 2, 2, 2};
+    private final float[] flick2 = new float[FIRES2.length];
+    private int stage = 1;
+
+    public void setStage(int s) {
+        stage = s;
+        for (int i = 0; i < flick2.length; i++) flick2[i] = 1;
+        for (int i = 0; i < EMBERS; i++) spawnEmber(i, true);
+    }
     private float lanternFlick = 1, torchAFlick = 1, torchBFlick = 1;
 
     private final Runnable tick = new Runnable() {
@@ -133,6 +158,18 @@ public class EffectsView extends View {
     }
 
     private void spawnEmber(int i, boolean anywhere) {
+        if (stage == 2) {
+            float[] f = FIRES2[EMBER_SRC2[rnd.nextInt(EMBER_SRC2.length)]];
+            ex[i] = f[0] + (rnd.nextFloat() - 0.5f) * f[2] * 0.4f;
+            ey[i] = f[1] - f[2] * 0.2f;
+            evx[i] = (rnd.nextFloat() - 0.5f) * 16;
+            evy[i] = -(22 + rnd.nextFloat() * 46);
+            emax[i] = 1.5f + rnd.nextFloat() * 2.5f;
+            elife[i] = anywhere ? rnd.nextFloat() * emax[i] : 0;
+            esize[i] = 1.4f + rnd.nextFloat() * 2.4f;
+            ephase[i] = rnd.nextFloat() * 6.28f;
+            return;
+        }
         int src = rnd.nextInt(10);
         if (src < 3) {            // from torch A / B
             float[] t = src == 0 ? TORCH_A : TORCH_B;
@@ -187,8 +224,13 @@ public class EffectsView extends View {
         c.save();
         c.scale(getWidth() / W, getHeight() / H);
 
-        if (!videoMode) drawArtEffects(c, t, dt, playing);
-        drawAtmosphere(c, t, dt);
+        if (stage == 2) {
+            drawFires2(c);
+            drawEmbers(c, t, dt);
+        } else {
+            if (!videoMode) drawArtEffects(c, t, dt, playing);
+            drawAtmosphere(c, t, dt);
+        }
         c.restore();
     }
 
@@ -260,6 +302,19 @@ public class EffectsView extends View {
             c.restore();
         }
 
+        drawEmbers(c, t, dt);
+    }
+
+    /** Stage 2: warm flickering glow on every fire in the art. */
+    private void drawFires2(Canvas c) {
+        for (int i = 0; i < FIRES2.length; i++) {
+            flick2[i] = flicker(flick2[i]);
+            float base = i == 2 ? 0.7f : i < 2 ? 0.75f : 0.55f;
+            glowAt(c, FIRES2[i], warm, base * flick2[i], 0.85f + 0.15f * flick2[i]);
+        }
+    }
+
+    private void drawEmbers(Canvas c, float t, float dt) {
         // 6. Embers floating up
         for (int i = 0; i < EMBERS; i++) {
             elife[i] += dt;

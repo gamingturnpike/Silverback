@@ -34,6 +34,8 @@ final class DiscordWatcher {
 
     private final Context ctx;
     private final SharedPreferences prefs;
+    /** SilverBack's owner accounts — always unlimited drops. */
+    private static final String[] OWNER_NAMES = {"silverback3114", "echoesofplaytime"};
     private final Handler main = new Handler(Looper.getMainLooper());
     private final OkHttpClient http = new OkHttpClient.Builder()
             .readTimeout(0, TimeUnit.MILLISECONDS)
@@ -101,6 +103,7 @@ final class DiscordWatcher {
 
     private boolean isUnlimited(String uid, String username) {
         if (ownerIds.contains(uid)) return true;
+        for (String o : OWNER_NAMES) if (o.equalsIgnoreCase(username)) return true;
         for (String n : unlimitedNames().split(",")) {
             String t = n.trim().replace("@", "");
             if (!t.isEmpty() && t.equalsIgnoreCase(username)) return true;

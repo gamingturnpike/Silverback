@@ -14,7 +14,18 @@ import android.view.ViewGroup;
 public class StageLayout extends ViewGroup {
 
     private static final float ART_W = 1672f, ART_H = 941f;
-    private static final float BOX_L = 158f, BOX_T = 227f, BOX_W = 1095f, BOX_H = 462f;
+    // Black screen box per stage, in the 1672x941 art space
+    private static final float[][] BOXES = {
+            {158f, 227f, 1095f, 462f},   // Stage 1: Silverback After Dark
+            {224f, 277f, 1013f, 397f},   // Stage 2: Silverback Uncaged
+    };
+    private float BOX_L = 158f, BOX_T = 227f, BOX_W = 1095f, BOX_H = 462f;
+
+    public void setStage(int stage) {
+        float[] b = BOXES[stage == 2 ? 1 : 0];
+        BOX_L = b[0]; BOX_T = b[1]; BOX_W = b[2]; BOX_H = b[3];
+        requestLayout();
+    }
     static final int DESIGN_W = 1095, DESIGN_H = 462;
 
     public StageLayout(Context c) { super(c); }
@@ -52,11 +63,12 @@ public class StageLayout extends ViewGroup {
             View c = getChildAt(i);
             if (c.getId() == R.id.window) {
                 // song window, scaled into the art's black screen
-                int bx = ox + Math.round(BOX_L * scale), by = oy + Math.round(BOX_T * scale);
+                float s = Math.min(BOX_W / DESIGN_W, BOX_H / DESIGN_H) * scale;
+                int bx = ox + Math.round(BOX_L * scale + (BOX_W * scale - DESIGN_W * s) / 2f);
+                int by = oy + Math.round(BOX_T * scale + (BOX_H * scale - DESIGN_H * s) / 2f);
                 c.layout(bx, by, bx + DESIGN_W, by + DESIGN_H);
                 c.setPivotX(0);
                 c.setPivotY(0);
-                float s = (BOX_W * scale) / DESIGN_W;
                 c.setScaleX(s);
                 c.setScaleY(s);
             } else if (c.getId() == R.id.art_ui) {

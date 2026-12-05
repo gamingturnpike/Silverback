@@ -37,6 +37,12 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
+    <!-- Snow (toggle in the DISCORD box) -->
+    <com.echoes.silverback.SnowView
+        android:id="@+id/snow"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
     <!-- Song window: designed at 1095x462 px, scaled into the overlay's black screen -->
     <FrameLayout
         android:id="@+id/window"
@@ -238,12 +244,12 @@
             <TextView android:id="@+id/btn_mini" style="@style/StageButton" android:text="MINI" />
             <TextView android:id="@+id/btn_discord" style="@style/StageButton" android:text="DISCORD" />
             <TextView android:id="@+id/btn_queue" style="@style/StageButton" android:text="QUEUE" />
-            <TextView android:id="@+id/btn_paste" style="@style/StageButton" android:text="PASTE LINK" />
+            <TextView android:id="@+id/btn_paste" style="@style/StageButton" android:text="PASTE LINK" android:visibility="gone" />
             <TextView android:id="@+id/btn_clear" style="@style/StageButton" android:text="CLEAR" android:visibility="gone" />
             <TextView android:id="@+id/btn_vol_down" style="@style/StageButton" android:text="VOL −" />
             <TextView android:id="@+id/btn_vol_up" style="@style/StageButton" android:text="VOL +" />
             <TextView android:id="@+id/btn_requests" style="@style/StageButton" android:text="REQUESTS ON" android:visibility="gone" />
-            <TextView android:id="@+id/btn_outro" style="@style/StageButton" android:text="OUTRO" />
+            <TextView android:id="@+id/btn_outro" style="@style/StageButton" android:text="OUTRO" android:visibility="gone" />
         </LinearLayout>
     </FrameLayout>
 
