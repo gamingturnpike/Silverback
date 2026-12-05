@@ -223,6 +223,7 @@ public class QueuePanel extends LinearLayout implements Player.Listener {
 
     private final class Row extends RecyclerView.ViewHolder {
         final TextView num, title, artist, handle;
+        TextView who;
         final ImageView art;
         final View play, remove;
 
@@ -251,52 +252,62 @@ public class QueuePanel extends LinearLayout implements Player.Listener {
             LinearLayout r = new LinearLayout(ctx);
             r.setOrientation(LinearLayout.HORIZONTAL);
             r.setGravity(Gravity.CENTER_VERTICAL);
-            r.setPadding(dp(4), dp(8), dp(4), dp(8));
-            r.setBackground(rounded(CARD, 0));
+            r.setPadding(dp(4), dp(10), dp(10), dp(10));
+            r.setBackground(rounded(CARD, RED));
             RecyclerView.LayoutParams rlp = new RecyclerView.LayoutParams(-1, -2);
-            rlp.bottomMargin = dp(6);
+            rlp.bottomMargin = dp(8);
             r.setLayoutParams(rlp);
 
             TextView handle = text("≡", 24, Color.parseColor("#B5B5B5"), true);
             handle.setGravity(Gravity.CENTER);
-            r.addView(handle, new LinearLayout.LayoutParams(dp(40), dp(48)));
+            r.addView(handle, new LinearLayout.LayoutParams(dp(36), dp(64)));
 
             TextView num = text("", 14, RED, true);
             num.setGravity(Gravity.CENTER);
             r.addView(num, new LinearLayout.LayoutParams(dp(22), -2));
 
+            // same look as the Now Playing card: art + big title + artist
             ImageView art = new ImageView(ctx);
             art.setScaleType(ImageView.ScaleType.CENTER_CROP);
             art.setBackgroundColor(Color.parseColor("#2A0A0C"));
-            LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(dp(56), dp(56));
+            LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(dp(64), dp(64));
             alp.leftMargin = dp(4);
             r.addView(art, alp);
 
             LinearLayout t = new LinearLayout(ctx);
             t.setOrientation(LinearLayout.VERTICAL);
             LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, -2, 1);
-            tlp.leftMargin = dp(10);
+            tlp.leftMargin = dp(12);
             r.addView(t, tlp);
-            TextView title = text("", 16, Color.WHITE, true);
+            TextView title = text("", 17, Color.WHITE, true);
             title.setSingleLine(true);
             title.setEllipsize(TextUtils.TruncateAt.END);
             t.addView(title);
-            TextView artist = text("", 13, Color.parseColor("#9A9A9A"), false);
+            TextView artist = text("", 14, Color.parseColor("#B5B5B5"), false);
             artist.setSingleLine(true);
+            artist.setEllipsize(TextUtils.TruncateAt.END);
             t.addView(artist);
+            TextView who = text("", 12, Color.parseColor("#8A8A8A"), false);
+            who.setSingleLine(true);
+            who.setEllipsize(TextUtils.TruncateAt.END);
+            t.addView(who);
 
+            // controls on their own line under the text so the names get the full width
+            LinearLayout btns = new LinearLayout(ctx);
+            btns.setOrientation(LinearLayout.HORIZONTAL);
+            t.addView(btns);
             TextView top = icon("⤒", null, true);
             TextView up = icon("▲", null, true);
             TextView down = icon("▼", null, true);
             TextView play = icon("▶", null, true);
             TextView remove = icon("✕", null, true);
-            r.addView(top);
-            r.addView(up);
-            r.addView(down);
-            r.addView(play);
-            r.addView(remove);
+            for (TextView b : new TextView[]{top, up, down, play, remove}) {
+                b.setLayoutParams(new LinearLayout.LayoutParams(dp(44), dp(38)));
+                btns.addView(b);
+            }
 
             Row h = new Row(r, num, art, title, artist, play, remove, handle);
+            h.who = who;
             top.setOnClickListener(v -> {
                 int p = h.getBindingAdapterPosition();
                 if (p > 0) player.move(p, 0);
@@ -330,7 +341,9 @@ public class QueuePanel extends LinearLayout implements Player.Listener {
             h.num.setText(String.valueOf(pos + 1));
             h.title.setText(q.title);
             String who = q.requesterName == null || q.requesterName.isEmpty() ? "" : "requested by " + q.requesterName;
-            h.artist.setText(q.artist.isEmpty() ? who : (who.isEmpty() ? q.artist : q.artist + "  ·  " + who));
+            h.artist.setText(q.artist.isEmpty() ? "Unknown artist" : q.artist);
+            h.who.setText(who);
+            h.who.setVisibility(who.isEmpty() ? View.GONE : View.VISIBLE);
             h.art.setImageBitmap(q.cover);
         }
     }
@@ -371,7 +384,7 @@ public class QueuePanel extends LinearLayout implements Player.Listener {
         @Override
         public void clearView(@NonNull RecyclerView rv, @NonNull RecyclerView.ViewHolder vh) {
             super.clearView(rv, vh);
-            vh.itemView.setBackground(rounded(CARD, 0));
+            vh.itemView.setBackground(rounded(CARD, RED));
             vh.itemView.setScaleX(1f);
             vh.itemView.setScaleY(1f);
             dragging = false;

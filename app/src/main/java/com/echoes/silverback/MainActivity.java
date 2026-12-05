@@ -585,6 +585,8 @@ public class MainActivity extends Activity implements Player.Listener {
         if (hasFocus) hideSystemBars();
     }
 
+    private android.graphics.Bitmap lastFireflyArt;
+
     @Override
     public void onPlayerChanged() {
         Song s = player.current;
@@ -598,6 +600,10 @@ public class MainActivity extends Activity implements Player.Listener {
             artist.setText(s.artist);
             artist.setVisibility(s.artist.isEmpty() ? View.GONE : View.VISIBLE);
             cover.setImageBitmap(s.cover);
+            if (s.cover != lastFireflyArt) {
+                lastFireflyArt = s.cover;
+                ((FireflyView) findViewById(R.id.fireflies)).setArt(s.cover);
+            }
             updateCoverVideo(s.isVideoCover() ? s.imageUrl : null);
         }
         StringBuilder sb = new StringBuilder();

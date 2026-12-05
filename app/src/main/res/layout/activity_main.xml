@@ -49,6 +49,12 @@
         android:layout_width="1095px"
         android:layout_height="462px">
 
+        <!-- Fireflies tinted from the album art, behind the song info -->
+        <com.echoes.silverback.FireflyView
+            android:id="@+id/fireflies"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
         <LinearLayout
             android:id="@+id/now_group"
             android:layout_width="match_parent"
