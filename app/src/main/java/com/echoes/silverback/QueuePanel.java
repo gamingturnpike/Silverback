@@ -69,6 +69,15 @@ public class QueuePanel extends LinearLayout implements Player.Listener {
         close.setOnClickListener(v -> onClose.run());
         head.addView(close);
 
+        // Everything under the header scrolls together, so the whole queue is always reachable
+        androidx.core.widget.NestedScrollView scroll = new androidx.core.widget.NestedScrollView(ctx);
+        scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(true);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout body = new LinearLayout(ctx);
+        body.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(body, new android.widget.FrameLayout.LayoutParams(-1, -2));
+
         // Now playing card
         LinearLayout now = new LinearLayout(ctx);
         now.setOrientation(LinearLayout.HORIZONTAL);
@@ -77,7 +86,7 @@ public class QueuePanel extends LinearLayout implements Player.Listener {
         now.setBackground(rounded(CARD, RED));
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-1, -2);
         nlp.topMargin = dp(10);
-        root.addView(now, nlp);
+        body.addView(now, nlp);
 
         cover = new ImageView(ctx);
         cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -105,7 +114,7 @@ public class QueuePanel extends LinearLayout implements Player.Listener {
         controls.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2);
         clp.topMargin = dp(10);
-        root.addView(controls, clp);
+        body.addView(controls, clp);
         playBtn = button("PLAY", v -> player.togglePause());
         controls.addView(playBtn, weight());
         controls.addView(button("SKIP", v -> player.skip()), weight());
@@ -118,7 +127,7 @@ public class QueuePanel extends LinearLayout implements Player.Listener {
         volRow.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(-1, -2);
         vlp.topMargin = dp(12);
-        root.addView(volRow, vlp);
+        body.addView(volRow, vlp);
         TextView volLabel = text("VOLUME " + player.volumePercent() + "%", 12, Color.parseColor("#B5B5B5"), true);
         volRow.addView(volLabel, new LinearLayout.LayoutParams(dp(110), -2));
         SeekBar vol = new SeekBar(ctx);
@@ -149,12 +158,12 @@ public class QueuePanel extends LinearLayout implements Player.Listener {
         LinearLayout.LayoutParams cnt = new LinearLayout.LayoutParams(-2, -2);
         cnt.topMargin = dp(16);
         cnt.bottomMargin = dp(6);
-        root.addView(count, cnt);
+        body.addView(count, cnt);
 
         empty = text("Queue is empty. Links from Discord, Share, or Paste Link show up here.",
                 14, Color.parseColor("#777777"), false);
         empty.setPadding(0, dp(12), 0, 0);
-        root.addView(empty);
+        body.addView(empty);
 
         list = new RecyclerView(ctx);
         list.setLayoutManager(new LinearLayoutManager(ctx));
@@ -162,14 +171,15 @@ public class QueuePanel extends LinearLayout implements Player.Listener {
         list.setAdapter(adapter);
         touch = new ItemTouchHelper(new DragCallback());
         touch.attachToRecyclerView(list);
-        root.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
+        list.setNestedScrollingEnabled(false);
+        body.addView(list, new LinearLayout.LayoutParams(-1, -2));
 
         // Bottom row: shuffle + clear
         LinearLayout bottom = new LinearLayout(ctx);
         bottom.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams xlp = new LinearLayout.LayoutParams(-1, -2);
         xlp.topMargin = dp(8);
-        root.addView(bottom, xlp);
+        body.addView(bottom, xlp);
         bottom.addView(button("CLEAR UP NEXT", v -> player.clearUpNext()), weight());
     }
 
