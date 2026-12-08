@@ -69,14 +69,11 @@ public class QueuePanel extends LinearLayout implements Player.Listener {
         close.setOnClickListener(v -> onClose.run());
         head.addView(close);
 
-        // Everything under the header scrolls together, so the whole queue is always reachable
-        androidx.core.widget.NestedScrollView scroll = new androidx.core.widget.NestedScrollView(ctx);
-        scroll.setFillViewport(true);
-        scroll.setVerticalScrollBarEnabled(true);
-        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        // The list is the only scroller: the top section is its first item and CLEAR is its last,
+        // so dragging a song to the edge auto-scrolls the whole panel
         LinearLayout body = new LinearLayout(ctx);
         body.setOrientation(LinearLayout.VERTICAL);
-        scroll.addView(body, new android.widget.FrameLayout.LayoutParams(-1, -2));
+        topSection = body;
 
         // Now playing card
         LinearLayout now = new LinearLayout(ctx);
@@ -171,16 +168,15 @@ public class QueuePanel extends LinearLayout implements Player.Listener {
         list.setAdapter(adapter);
         touch = new ItemTouchHelper(new DragCallback());
         touch.attachToRecyclerView(list);
-        list.setNestedScrollingEnabled(false);
-        body.addView(list, new LinearLayout.LayoutParams(-1, -2));
+        body.setPadding(0, 0, 0, dp(6));
+        root.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        // Bottom row: shuffle + clear
+        // Bottom row: clear (last item of the list)
         LinearLayout bottom = new LinearLayout(ctx);
         bottom.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams xlp = new LinearLayout.LayoutParams(-1, -2);
-        xlp.topMargin = dp(8);
-        body.addView(bottom, xlp);
+        bottom.setPadding(0, dp(8), 0, dp(4));
         bottom.addView(button("CLEAR UP NEXT", v -> player.clearUpNext()), weight());
+        footerSection = bottom;
     }
 
     @Override
@@ -196,6 +192,14 @@ public class QueuePanel extends LinearLayout implements Player.Listener {
     protected void onDetachedFromWindow() {
         player.removeListener(this);
         super.onDetachedFromWindow();
+    }
+
+    private LinearLayout topSection, footerSection;
+    private static final int TYPE_TOP = 0, TYPE_SONG = 1, TYPE_FOOTER = 2;
+
+    /** Holder for the single top / footer section views. */
+    private static final class Section extends RecyclerView.ViewHolder {
+        Section(View v) { super(v); }
     }
 
     private String lastRendered = "";
@@ -250,15 +254,26 @@ public class QueuePanel extends LinearLayout implements Player.Listener {
         }
     }
 
-    private final class QueueAdapter extends RecyclerView.Adapter<Row> {
+    private final class QueueAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         @Override
         public int getItemCount() {
-            return player.queue.size();
+            return player.queue.size() + 2;   // top section + songs + clear
+        }
+
+        @Override
+        public int getItemViewType(int pos) {
+            return pos == 0 ? TYPE_TOP : pos == getItemCount() - 1 ? TYPE_FOOTER : TYPE_SONG;
         }
 
         @NonNull
         @Override
-        public Row onCreateViewHolder(@NonNull android.view.ViewGroup parent, int type) {
+        public RecyclerView.ViewHolder onCreateViewHolder(@NonNull android.view.ViewGroup parent, int type) {
+            if (type != TYPE_SONG) {
+                View v = type == TYPE_TOP ? topSection : footerSection;
+                if (v.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) v.getParent()).removeView(v);
+                v.setLayoutParams(new RecyclerView.LayoutParams(-1, -2));
+                return new Section(v);
+            }
             LinearLayout r = new LinearLayout(ctx);
             r.setOrientation(LinearLayout.HORIZONTAL);
             r.setGravity(Gravity.CENTER_VERTICAL);
@@ -319,36 +334,38 @@ public class QueuePanel extends LinearLayout implements Player.Listener {
             Row h = new Row(r, num, art, title, artist, play, remove, handle);
             h.who = who;
             top.setOnClickListener(v -> {
-                int p = h.getBindingAdapterPosition();
+                int p = h.getBindingAdapterPosition() - 1;
                 if (p > 0) player.move(p, 0);
             });
             up.setOnClickListener(v -> {
-                int p = h.getBindingAdapterPosition();
+                int p = h.getBindingAdapterPosition() - 1;
                 if (p > 0) player.move(p, p - 1);
             });
             down.setOnClickListener(v -> {
-                int p = h.getBindingAdapterPosition();
-                if (p != RecyclerView.NO_POSITION && p < player.queue.size() - 1) player.move(p, p + 1);
+                int p = h.getBindingAdapterPosition() - 1;
+                if (p >= 0 && p < player.queue.size() - 1) player.move(p, p + 1);
             });
             handle.setOnTouchListener((v, e) -> {
                 if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) touch.startDrag(h);
                 return false;
             });
             play.setOnClickListener(v -> {
-                int p = h.getBindingAdapterPosition();
-                if (p != RecyclerView.NO_POSITION) player.playNow(p);
+                int p = h.getBindingAdapterPosition() - 1;
+                if (p >= 0 && p < player.queue.size()) player.playNow(p);
             });
             remove.setOnClickListener(v -> {
-                int p = h.getBindingAdapterPosition();
-                if (p != RecyclerView.NO_POSITION) player.remove(p);
+                int p = h.getBindingAdapterPosition() - 1;
+                if (p >= 0 && p < player.queue.size()) player.remove(p);
             });
             return h;
         }
 
         @Override
-        public void onBindViewHolder(@NonNull Row h, int pos) {
-            Song q = player.queue.get(pos);
-            h.num.setText(String.valueOf(pos + 1));
+        public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int pos) {
+            if (!(holder instanceof Row)) return;
+            Row h = (Row) holder;
+            Song q = player.queue.get(pos - 1);
+            h.num.setText(String.valueOf(pos));
             h.title.setText(q.title);
             String who = q.requesterName == null || q.requesterName.isEmpty() ? "" : "requested by " + q.requesterName;
             h.artist.setText(q.artist.isEmpty() ? "Unknown artist" : q.artist);
@@ -369,13 +386,37 @@ public class QueuePanel extends LinearLayout implements Player.Listener {
         }
 
         @Override
+        public int getMovementFlags(@NonNull RecyclerView rv, @NonNull RecyclerView.ViewHolder vh) {
+            return vh instanceof Row ? super.getMovementFlags(rv, vh) : 0;   // top / clear can't be dragged
+        }
+
+        @Override
+        public int interpolateOutOfBoundsScroll(@NonNull RecyclerView rv, int viewSize, int viewSizeOutOfBounds,
+                                                int totalSize, long msSinceStartScroll) {
+            // scroll the list when a dragged song is held near the top/bottom edge (a bit quicker than stock)
+            int v = super.interpolateOutOfBoundsScroll(rv, viewSize, viewSizeOutOfBounds, totalSize, msSinceStartScroll);
+            int min = viewSizeOutOfBounds > 0 ? dp(4) : -dp(4);
+            return v == 0 ? min : (int) (v * 1.6f);
+        }
+
+        @Override
+        public boolean canDropOver(@NonNull RecyclerView rv, @NonNull RecyclerView.ViewHolder cur,
+                                   @NonNull RecyclerView.ViewHolder target) {
+            return target instanceof Row;
+        }
+
+        @Override
         public boolean onMove(@NonNull RecyclerView rv, @NonNull RecyclerView.ViewHolder from,
                               @NonNull RecyclerView.ViewHolder to) {
-            int f = from.getBindingAdapterPosition(), t = to.getBindingAdapterPosition();
+            if (!(from instanceof Row) || !(to instanceof Row)) return false;
+            int fa = from.getBindingAdapterPosition(), ta = to.getBindingAdapterPosition();
+            if (fa == RecyclerView.NO_POSITION || ta == RecyclerView.NO_POSITION) return false;
+            int f = fa - 1, t = ta - 1;
             if (f == RecyclerView.NO_POSITION || t == RecyclerView.NO_POSITION) return false;
             if (t < 0 || t >= player.queue.size()) return false;
+            if (f < 0) return false;
             player.moveSilently(f, t);
-            adapter.notifyItemMoved(f, t);
+            adapter.notifyItemMoved(fa, ta);
             return true;
         }
 
@@ -384,7 +425,7 @@ public class QueuePanel extends LinearLayout implements Player.Listener {
             super.onSelectedChanged(vh, state);
             if (state == ItemTouchHelper.ACTION_STATE_DRAG && vh != null) {
                 dragging = true;
-                player.log("Queue: drag started on #" + (vh.getBindingAdapterPosition() + 1));
+                player.log("Queue: drag started on #" + vh.getBindingAdapterPosition());
                 vh.itemView.setBackground(rounded(Color.parseColor("#2A0A0C"), RED));
                 vh.itemView.setScaleX(1.03f);
                 vh.itemView.setScaleY(1.03f);
@@ -394,12 +435,13 @@ public class QueuePanel extends LinearLayout implements Player.Listener {
         @Override
         public void clearView(@NonNull RecyclerView rv, @NonNull RecyclerView.ViewHolder vh) {
             super.clearView(rv, vh);
+            if (!(vh instanceof Row)) return;
             vh.itemView.setBackground(rounded(CARD, RED));
             vh.itemView.setScaleX(1f);
             vh.itemView.setScaleY(1f);
             dragging = false;
             lastRendered = "";
-            player.log("Queue: dropped at #" + (vh.getBindingAdapterPosition() + 1));
+            player.log("Queue: dropped at #" + vh.getBindingAdapterPosition());
             player.commitOrder();
         }
 
